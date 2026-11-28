@@ -1,0 +1,416 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private commuter profile and preferences for a SmartBus AI user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the commuter."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified email address of the user (PII, owner-only)."
+        },
+        "commuterType": {
+          "type": "string",
+          "enum": ["student", "office", "daily"],
+          "description": "Primary commuter category for tailored suggestions."
+        },
+        "homeStop": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional preferred boarding bus stop name in Bengaluru."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "commuterType", "createdAt", "updatedAt"]
+    },
+    "FavouriteRoute": {
+      "title": "FavouriteRoute",
+      "description": "A user's saved favourite Bengaluru BMTC bus route.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who saved this route."
+        },
+        "routeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifier of the bus route."
+        },
+        "busNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Bus route number (e.g., 500-D, KIA-7A, G-4)."
+        },
+        "routeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable route corridor name."
+        },
+        "boardingStop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Saved boarding stop name."
+        },
+        "destinationStop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Saved destination stop name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the favourite was saved."
+        }
+      },
+      "required": ["userId", "routeId", "busNumber", "routeName", "boardingStop", "destinationStop", "createdAt"]
+    },
+    "RecentJourney": {
+      "title": "RecentJourney",
+      "description": "A recently searched bus journey saved for quick repeat lookup.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who searched this journey."
+        },
+        "busNumberQuery": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Optional bus number typed during search."
+        },
+        "boardingStop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Selected boarding point."
+        },
+        "destinationStop": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Selected destination point."
+        },
+        "usedCurrentLocation": {
+          "type": "boolean",
+          "description": "Whether device GPS helped pick the boarding stop."
+        },
+        "searchedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the search."
+        }
+      },
+      "required": ["userId", "busNumberQuery", "boardingStop", "destinationStop", "usedCurrentLocation", "searchedAt"]
+    },
+    "BmtcSyncMeta": {
+      "title": "BmtcSyncMeta",
+      "description": "Metadata tracking the last validated BMTC GTFS import and repository attribution.",
+      "type": "object",
+      "properties": {
+        "metaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceRepo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "feedVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "routeCount": {
+          "type": "integer"
+        },
+        "stopCount": {
+          "type": "integer"
+        },
+        "tripCount": {
+          "type": "integer"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["metaId", "sourceRepo", "feedVersion", "routeCount", "stopCount", "tripCount", "updatedByUid", "lastSyncedAt"]
+    },
+    "AdminBusUpdate": {
+      "title": "AdminBusUpdate",
+      "description": "Additional BMTC bus route information or advisory note published by an administrator.",
+      "type": "object",
+      "properties": {
+        "updateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "busNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "routeId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updateId", "busNumber", "title", "note", "isActive", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BmtcRouteDoc": {
+      "title": "BmtcRouteDoc",
+      "description": "Compact BMTC GTFS route summary optionally synced to Firestore within free-tier quotas.",
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "busNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "routeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "stopCount": {
+          "type": "integer"
+        },
+        "tripCount": {
+          "type": "integer"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["routeId", "busNumber", "routeName", "origin", "destination", "stopCount", "tripCount", "isActive", "updatedAt"]
+    },
+    "BmtcStopDoc": {
+      "title": "BmtcStopDoc",
+      "description": "Compact BMTC GTFS stop summary optionally synced to Firestore within free-tier quotas.",
+      "type": "object",
+      "properties": {
+        "stopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nameKn": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["stopId", "name", "lat", "lng", "isActive", "updatedAt"]
+    },
+    "DemoBusRoute": {
+      "title": "DemoBusRoute",
+      "description": "Legacy demonstration bus route collection kept read-only.",
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "busNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isDemoData": {
+          "type": "boolean"
+        }
+      },
+      "required": ["routeId", "busNumber", "origin", "destination", "isDemoData"]
+    },
+    "DemoBusStop": {
+      "title": "DemoBusStop",
+      "description": "Legacy demonstration stop directory kept read-only.",
+      "type": "object",
+      "properties": {
+        "stopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "isDemoData": {
+          "type": "boolean"
+        }
+      },
+      "required": ["stopId", "name", "area", "isDemoData"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles indexed by Firebase Auth UID."
+    },
+    "/users/{userId}/favourites/{favouriteId}": {
+      "schema": { "$ref": "#/entities/FavouriteRoute" },
+      "description": "User's private favourite bus routes."
+    },
+    "/users/{userId}/recentJourneys/{journeyId}": {
+      "schema": { "$ref": "#/entities/RecentJourney" },
+      "description": "User's private recently searched journeys."
+    },
+    "/bmtcSyncMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/BmtcSyncMeta" },
+      "description": "GTFS import metadata and last update timestamp."
+    },
+    "/adminBusUpdates/{updateId}": {
+      "schema": { "$ref": "#/entities/AdminBusUpdate" },
+      "description": "Administrator-published additional BMTC route info and schedule notices."
+    },
+    "/bmtcRoutes/{routeId}": {
+      "schema": { "$ref": "#/entities/BmtcRouteDoc" },
+      "description": "Compact BMTC GTFS route records synced within free-tier limits."
+    },
+    "/bmtcStops/{stopId}": {
+      "schema": { "$ref": "#/entities/BmtcStopDoc" },
+      "description": "Compact BMTC GTFS stop records synced within free-tier limits."
+    },
+    "/demoBusRoutes/{routeId}": {
+      "schema": { "$ref": "#/entities/DemoBusRoute" },
+      "description": "Legacy read-only demonstration bus routes."
+    },
+    "/busStops/{stopId}": {
+      "schema": { "$ref": "#/entities/DemoBusStop" },
+      "description": "Legacy read-only demonstration bus stops."
+    }
+  }
+}

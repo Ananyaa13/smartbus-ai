@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ananyaa20042010@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'commuterType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'commuterType', 'homeStop', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.commuterType in ['student', 'office', 'daily']
+        && (!('homeStop' in data) || (data.homeStop is string && data.homeStop.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavouriteRoute(data) {
+      return data.keys().hasAll(['userId', 'routeId', 'busNumber', 'routeName', 'boardingStop', 'destinationStop', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'routeId', 'busNumber', 'routeName', 'boardingStop', 'destinationStop', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.routeId is string && isValidId(data.routeId) && data.routeId.size() <= 64
+        && data.busNumber is string && data.busNumber.size() >= 1 && data.busNumber.size() <= 24
+        && data.routeName is string && data.routeName.size() >= 1 && data.routeName.size() <= 120
+        && data.boardingStop is string && data.boardingStop.size() >= 1 && data.boardingStop.size() <= 120
+        && data.destinationStop is string && data.destinationStop.size() >= 1 && data.destinationStop.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRecentJourney(data) {
+      return data.keys().hasAll(['userId', 'busNumberQuery', 'boardingStop', 'destinationStop', 'usedCurrentLocation', 'searchedAt'])
+        && data.keys().hasOnly(['userId', 'busNumberQuery', 'boardingStop', 'destinationStop', 'usedCurrentLocation', 'searchedAt'])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.busNumberQuery is string && data.busNumberQuery.size() <= 24
+        && data.boardingStop is string && data.boardingStop.size() >= 1 && data.boardingStop.size() <= 120
+        && data.destinationStop is string && data.destinationStop.size() >= 1 && data.destinationStop.size() <= 120
+        && data.usedCurrentLocation is bool
+        && data.searchedAt is timestamp;
+    }
+
+    function isValidBmtcSyncMeta(data) {
+      return data.keys().hasAll(['metaId', 'sourceRepo', 'feedVersion', 'routeCount', 'stopCount', 'tripCount', 'updatedByUid', 'lastSyncedAt'])
+        && data.keys().hasOnly(['metaId', 'sourceRepo', 'feedVersion', 'routeCount', 'stopCount', 'tripCount', 'updatedByUid', 'lastSyncedAt'])
+        && data.metaId is string && isValidId(data.metaId) && data.metaId.size() <= 64
+        && data.sourceRepo is string && data.sourceRepo.size() >= 1 && data.sourceRepo.size() <= 200
+        && data.feedVersion is string && data.feedVersion.size() >= 1 && data.feedVersion.size() <= 64
+        && data.routeCount is int && data.routeCount >= 0 && data.routeCount <= 50000
+        && data.stopCount is int && data.stopCount >= 0 && data.stopCount <= 100000
+        && data.tripCount is int && data.tripCount >= 0 && data.tripCount <= 1000000
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && isValidId(data.updatedByUid)
+        && data.lastSyncedAt is timestamp;
+    }
+
+    function isValidAdminBusUpdate(data) {
+      return data.keys().hasAll(['updateId', 'busNumber', 'title', 'note', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['updateId', 'busNumber', 'routeId', 'title', 'note', 'isActive', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.updateId is string && isValidId(data.updateId) && data.updateId.size() <= 64
+        && data.busNumber is string && data.busNumber.size() >= 1 && data.busNumber.size() <= 24
+        && (!('routeId' in data) || (data.routeId is string && data.routeId.size() <= 64))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 500
+        && data.isActive is bool
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBmtcRouteDoc(data) {
+      return data.keys().hasAll(['routeId', 'busNumber', 'routeName', 'origin', 'destination', 'stopCount', 'tripCount', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['routeId', 'busNumber', 'routeName', 'origin', 'destination', 'stopCount', 'tripCount', 'isActive', 'updatedAt'])
+        && data.routeId is string && isValidId(data.routeId) && data.routeId.size() <= 64
+        && data.busNumber is string && data.busNumber.size() >= 1 && data.busNumber.size() <= 32
+        && data.routeName is string && data.routeName.size() >= 1 && data.routeName.size() <= 160
+        && data.origin is string && data.origin.size() >= 1 && data.origin.size() <= 120
+        && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 120
+        && data.stopCount is int && data.stopCount >= 0 && data.stopCount <= 1000
+        && data.tripCount is int && data.tripCount >= 0 && data.tripCount <= 10000
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBmtcStopDoc(data) {
+      return data.keys().hasAll(['stopId', 'name', 'lat', 'lng', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly(['stopId', 'name', 'nameKn', 'lat', 'lng', 'isActive', 'updatedAt'])
+        && data.stopId is string && isValidId(data.stopId) && data.stopId.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('nameKn' in data) || (data.nameKn is string && data.nameKn.size() <= 160))
+        && data.lat is number && data.lat >= 12.0 && data.lat <= 14.0
+        && data.lng is number && data.lng >= 76.5 && data.lng <= 78.5
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Profiles (PII isolated to owner only; no collection list)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'commuterType', 'homeStop', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'commuterType', 'homeStop', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId);
+
+      // Saved Favourite Bus Routes (preserved across GTFS data updates)
+      match /favourites/{favouriteId} {
+        allow get: if isValidId(userId) && isValidId(favouriteId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(favouriteId)
+          && isOwner(userId)
+          && isValidFavouriteRoute(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(favouriteId)
+          && isOwner(userId);
+      }
+
+      // Recently Searched Journeys (preserved across GTFS data updates)
+      match /recentJourneys/{journeyId} {
+        allow get: if isValidId(userId) && isValidId(journeyId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(journeyId)
+          && isOwner(userId)
+          && isValidRecentJourney(incoming())
+          && incoming().searchedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(journeyId)
+          && isOwner(userId)
+          && isValidRecentJourney(incoming())
+          && incoming().userId == existing().userId
+          && incoming().searchedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['busNumberQuery', 'boardingStop', 'destinationStop', 'usedCurrentLocation', 'searchedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(journeyId)
+          && isOwner(userId);
+      }
+    }
+
+    // BMTC GTFS Sync Metadata (non-PII single document get; admin-only write)
+    match /bmtcSyncMeta/{metaId} {
+      allow get: if isValidId(metaId) && resource.data.metaId == metaId;
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(metaId)
+        && isValidBmtcSyncMeta(incoming())
+        && incoming().metaId == metaId
+        && incoming().lastSyncedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(metaId)
+        && isValidBmtcSyncMeta(incoming())
+        && incoming().metaId == existing().metaId
+        && incoming().lastSyncedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['sourceRepo', 'feedVersion', 'routeCount', 'stopCount', 'tripCount', 'updatedByUid', 'lastSyncedAt']);
+      allow delete: if isAdmin() && isValidId(metaId);
+    }
+
+    // Administrator-Added BMTC Bus Updates & Schedule Notes
+    match /adminBusUpdates/{updateId} {
+      allow get: if isValidId(updateId) && (resource.data.isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(updateId)
+        && isValidAdminBusUpdate(incoming())
+        && incoming().updateId == updateId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(updateId)
+        && isValidAdminBusUpdate(incoming())
+        && incoming().updateId == existing().updateId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['busNumber', 'routeId', 'title', 'note', 'isActive', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+
+    // Compact BMTC GTFS Routes (optional free-tier cloud index; admin-only write)
+    match /bmtcRoutes/{routeId} {
+      allow get: if isValidId(routeId) && resource.data.isActive == true;
+      allow list: if resource.data.isActive == true;
+      allow create: if isAdmin()
+        && isValidId(routeId)
+        && isValidBmtcRouteDoc(incoming())
+        && incoming().routeId == routeId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(routeId)
+        && isValidBmtcRouteDoc(incoming())
+        && incoming().routeId == existing().routeId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['busNumber', 'routeName', 'origin', 'destination', 'stopCount', 'tripCount', 'isActive', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(routeId);
+    }
+
+    // Compact BMTC GTFS Stops (optional free-tier cloud index; admin-only write)
+    match /bmtcStops/{stopId} {
+      allow get: if isValidId(stopId) && resource.data.isActive == true;
+      allow list: if resource.data.isActive == true;
+      allow create: if isAdmin()
+        && isValidId(stopId)
+        && isValidBmtcStopDoc(incoming())
+        && incoming().stopId == stopId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(stopId)
+        && isValidBmtcStopDoc(incoming())
+        && incoming().stopId == existing().stopId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameKn', 'lat', 'lng', 'isActive', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(stopId);
+    }
+
+    // Legacy Read-only Demonstration Bangalore Bus Routes
+    match /demoBusRoutes/{routeId} {
+      allow get: if isSignedIn() && isValidId(routeId) && resource.data.isDemoData == true;
+      allow list: if isSignedIn() && resource.data.isDemoData == true;
+      allow create, update, delete: if false;
+    }
+
+    // Legacy Read-only Demonstration Bangalore Bus Stops
+    match /busStops/{stopId} {
+      allow get: if isSignedIn() && isValidId(stopId) && resource.data.isDemoData == true;
+      allow list: if isSignedIn() && resource.data.isDemoData == true;
+      allow create, update, delete: if false;
+    }
+  }
+}
